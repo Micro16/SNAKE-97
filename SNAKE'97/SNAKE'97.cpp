@@ -32,8 +32,7 @@ HRESULT D2DWnd::Initialize()
 {
     HRESULT hr;
 
-    // Initialize device-independent resources, such
-    // as the Direct2D factory.
+    // Initialize device-independent resources, such as the Direct2D factory.
     hr = CreateDeviceIndependentResources();
 
     if (SUCCEEDED(hr))
@@ -106,16 +105,10 @@ HRESULT D2DWnd::CreateDeviceResources()
         RECT rc;
         GetClientRect(m_hwnd, &rc);
 
-        /*D2D1_SIZE_U size = D2D1::SizeU(
+        D2D1_SIZE_U size = D2D1::SizeU(
             rc.right - rc.left,
             rc.bottom - rc.top
-        );*/
-
-        D2D1_SIZE_U size = D2D1::SizeU(
-            1920,
-            1080
         );
-
 
         // Create a Direct2D render target.
         hr = m_pDirect2dFactory->CreateHwndRenderTarget(
@@ -152,6 +145,14 @@ void D2DWnd::DiscardDeviceResources()
     SafeRelease(&m_pCornflowerBlueBrush);
 }
 
+void D2DWnd::Destroy()
+{
+    if (MessageBox(m_hwnd, L"Really quit?", L"SNAKE'97", MB_OKCANCEL) == IDOK)
+    {
+        DestroyWindow(m_hwnd);
+    }
+}
+
 LRESULT CALLBACK D2DWnd::WndProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
 {
     LRESULT result = 0;
@@ -160,22 +161,12 @@ LRESULT CALLBACK D2DWnd::WndProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM 
     {
         LPCREATESTRUCT pcs = (LPCREATESTRUCT)lParam;
         D2DWnd* pDemoApp = (D2DWnd*)pcs->lpCreateParams;
-
-        SetWindowLongPtrW(
-            hwnd,
-            GWLP_USERDATA,
-            reinterpret_cast<LONG_PTR>(pDemoApp)
-        );
-
+        SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(pDemoApp));
         result = 1;
     }
     else
     {
-        D2DWnd* pD2DWnd = reinterpret_cast<D2DWnd*>(static_cast<LONG_PTR>(
-            GetWindowLongPtrW(
-                hwnd,
-                GWLP_USERDATA
-            )));
+        D2DWnd* pD2DWnd = reinterpret_cast<D2DWnd*>(static_cast<LONG_PTR>(GetWindowLongPtrW(hwnd, GWLP_USERDATA)));
 
         bool wasHandled = false;
 
@@ -209,6 +200,30 @@ LRESULT CALLBACK D2DWnd::WndProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM 
             result = 0;
             wasHandled = true;
             break;
+
+            case WM_KEYUP:
+            {
+                wchar_t msg[32];
+                swprintf_s(msg, L"WM_SYSKEYUP: 0x%x\n", static_cast<int>(wParam));
+                OutputDebugString(msg);
+
+                if (wParam == KB_ESC)
+                {
+                    pD2DWnd->Destroy();
+                }
+            }
+            result = 0;
+            wasHandled = true;
+            break;
+
+            case WM_CLOSE:
+            {
+                pD2DWnd->Destroy();
+            }
+            result = 0;
+            wasHandled = true;
+            break;
+
 
             case WM_DESTROY:
             {

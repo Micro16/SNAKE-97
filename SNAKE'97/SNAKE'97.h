@@ -13,13 +13,15 @@
 #include <d2d1helper.h>
 #include <dwrite.h>
 #include <wincodec.h>
+#include <memory>
+#include "KeyboardCodes.h"
 
 
 /// <summary>
-/// 
+/// Allows Direct2D interfaces to be safely released
 /// </summary>
-/// <typeparam name="Interface"></typeparam>
-/// <param name="ppInterfaceToRelease"></param>
+/// <typeparam name="Interface">Generalization of Direct2D interfaces</typeparam>
+/// <param name="ppInterfaceToRelease">The interface to be released</param>
 template<typename Interface>
 inline void SafeRelease(Interface** ppInterfaceToRelease)
 {
@@ -45,6 +47,7 @@ EXTERN_C IMAGE_DOS_HEADER __ImageBase;
 #define HINST_THISCOMPONENT ((HINSTANCE)&__ImageBase)
 #endif
 
+
 /// <summary>
 /// Direct2D Window class
 /// </summary>
@@ -61,18 +64,22 @@ public:
     /// Destructor
     /// </summary>
     ~D2DWnd();
-
     
     /// <summary>
     /// Register the window class and call methods for instantiating drawing resources 
     /// </summary>
     /// <returns>Indicates the success or failure of the function</returns>
     HRESULT Initialize();
-    
+
     /// <summary>
     /// Process and dispatch messages
     /// </summary>
     void RunMessageLoop();
+
+    /// <summary>
+    /// Closes and destroys the window
+    /// </summary>
+    void Destroy();
 
 private:
 
@@ -82,29 +89,48 @@ private:
     /// <returns>Indicates the success or failure of the function</returns>
     HRESULT CreateDeviceIndependentResources();
 
-    // Initialize device-dependent resources
+    /// <summary>
+    /// Initialize device-dependent resources 
+    /// </summary>
+    /// <returns>Indicates the success or failure of the function</returns>
     HRESULT CreateDeviceResources();
 
-    // Release device-dependent resource
+    /// <summary>
+    /// Release device-dependent resource
+    /// </summary>
     void DiscardDeviceResources();
 
-    // Draw content
+    /// <summary>
+    /// Draw content 
+    /// </summary>
+    /// <returns>Indicates the success or failure of the function</returns>
     HRESULT OnRender();
 
-    // Resize the render target
+    /// <summary>
+    /// Resize the render target 
+    /// </summary>
+    /// <param name="width">The new width</param>
+    /// <param name="height">The new height</param>
     void OnResize(UINT width, UINT height);
 
-    // The windows procedure
-    static LRESULT CALLBACK WndProc(
-        HWND hWnd,
-        UINT message,
-        WPARAM wParam,
-        LPARAM lParam
-    );
+    /// <summary>
+    /// The windows procedure
+    /// </summary>
+    /// <param name="hWnd">A handle to the window</param>
+    /// <param name="message">The message</param>
+    /// <param name="wParam">Additional message information</param>
+    /// <param name="lParam">Additional message information</param>
+    /// <returns>The result of the message processing, and depends on the message sent.</returns>
+    static LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam);
 
+
+    //std::unique_ptr<HWND> m_upWindowHandler;
+    
+    
     HWND m_hwnd;
     ID2D1Factory* m_pDirect2dFactory;
     ID2D1HwndRenderTarget* m_pRenderTarget;
     ID2D1SolidColorBrush* m_pLightSlateGrayBrush;
     ID2D1SolidColorBrush* m_pCornflowerBlueBrush;
+
 };

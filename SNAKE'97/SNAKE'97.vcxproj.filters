@@ -27,6 +27,9 @@
     <ClInclude Include="SNAKE%2797.h">
       <Filter>Fichiers d%27en-tête</Filter>
     </ClInclude>
+    <ClInclude Include="KeyboardCodes.h">
+      <Filter>Fichiers d%27en-tête</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="SNAKE%2797.cpp">
