@@ -46,42 +46,55 @@ EXTERN_C IMAGE_DOS_HEADER __ImageBase;
 #endif
 
 /// <summary>
-/// Direct2D Window
+/// Direct2D Window class
 /// </summary>
 class D2DWnd
 {
 public:
+    
+    /// <summary>
+    /// Constructor
+    /// </summary>
     D2DWnd();
+
+    /// <summary>
+    /// Destructor
+    /// </summary>
     ~D2DWnd();
 
-    // Register the window class and call methods for instantiating drawing resources
+    
+    /// <summary>
+    /// Register the window class and call methods for instantiating drawing resources 
+    /// </summary>
+    /// <returns>Indicates the success or failure of the function</returns>
     HRESULT Initialize();
-
-    // Process and dispatch messages
+    
+    /// <summary>
+    /// Process and dispatch messages
+    /// </summary>
     void RunMessageLoop();
 
 private:
 
-
-    // Initialize device-independent resources.
+    /// <summary>
+    /// Initialize device-independent resources
+    /// </summary>
+    /// <returns>Indicates the success or failure of the function</returns>
     HRESULT CreateDeviceIndependentResources();
 
-    // Initialize device-dependent resources.
+    // Initialize device-dependent resources
     HRESULT CreateDeviceResources();
 
-    // Release device-dependent resource.
+    // Release device-dependent resource
     void DiscardDeviceResources();
 
-    // Draw content.
+    // Draw content
     HRESULT OnRender();
 
-    // Resize the render target.
-    void OnResize(
-        UINT width,
-        UINT height
-    );
+    // Resize the render target
+    void OnResize(UINT width, UINT height);
 
-    // The windows procedure.
+    // The windows procedure
     static LRESULT CALLBACK WndProc(
         HWND hWnd,
         UINT message,
