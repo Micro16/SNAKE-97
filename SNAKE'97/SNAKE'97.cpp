@@ -1,180 +1,342 @@
-// SNAKE'97.cpp : Définit le point d'entrée de l'application.
-//
-
-#include "framework.h"
 #include "SNAKE'97.h"
 
-#define MAX_LOADSTRING 100
-
-// Variables globales :
-HINSTANCE hInst;                                // instance actuelle
-WCHAR szTitle[MAX_LOADSTRING];                  // Texte de la barre de titre
-WCHAR szWindowClass[MAX_LOADSTRING];            // nom de la classe de fenêtre principale
-
-// Déclarations anticipées des fonctions incluses dans ce module de code :
-ATOM                MyRegisterClass(HINSTANCE hInstance);
-BOOL                InitInstance(HINSTANCE, int);
-LRESULT CALLBACK    WndProc(HWND, UINT, WPARAM, LPARAM);
-INT_PTR CALLBACK    About(HWND, UINT, WPARAM, LPARAM);
-
-int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
-                     _In_opt_ HINSTANCE hPrevInstance,
-                     _In_ LPWSTR    lpCmdLine,
-                     _In_ int       nCmdShow)
+D2DWnd::D2DWnd() :
+    m_hwnd(NULL),
+    m_pDirect2dFactory(NULL),
+    m_pRenderTarget(NULL),
+    m_pLightSlateGrayBrush(NULL),
+    m_pCornflowerBlueBrush(NULL)
 {
-    UNREFERENCED_PARAMETER(hPrevInstance);
-    UNREFERENCED_PARAMETER(lpCmdLine);
+}
 
-    // TODO: Placez le code ici.
+D2DWnd::~D2DWnd()
+{
+    SafeRelease(&m_pDirect2dFactory);
+    SafeRelease(&m_pRenderTarget);
+    SafeRelease(&m_pLightSlateGrayBrush);
+    SafeRelease(&m_pCornflowerBlueBrush);
+}
 
-    // Initialise les chaînes globales
-    LoadStringW(hInstance, IDS_APP_TITLE, szTitle, MAX_LOADSTRING);
-    LoadStringW(hInstance, IDC_SNAKE97, szWindowClass, MAX_LOADSTRING);
-    MyRegisterClass(hInstance);
-
-    // Effectue l'initialisation de l'application :
-    if (!InitInstance (hInstance, nCmdShow))
-    {
-        return FALSE;
-    }
-
-    HACCEL hAccelTable = LoadAccelerators(hInstance, MAKEINTRESOURCE(IDC_SNAKE97));
-
+void D2DWnd::RunMessageLoop()
+{
     MSG msg;
 
-    // Boucle de messages principale :
-    while (GetMessage(&msg, nullptr, 0, 0))
+    while (GetMessage(&msg, NULL, 0, 0))
     {
-        if (!TranslateAccelerator(msg.hwnd, hAccelTable, &msg))
+        TranslateMessage(&msg);
+        DispatchMessage(&msg);
+    }
+}
+
+HRESULT D2DWnd::Initialize()
+{
+    HRESULT hr;
+
+    // Initialize device-independent resources, such
+    // as the Direct2D factory.
+    hr = CreateDeviceIndependentResources();
+
+    if (SUCCEEDED(hr))
+    {
+        // Register the window class.
+        WNDCLASSEX wcex{ sizeof(WNDCLASSEX) };
+        wcex.style = CS_HREDRAW | CS_VREDRAW;
+        wcex.lpfnWndProc = D2DWnd::WndProc;
+        wcex.cbClsExtra = 0;
+        wcex.cbWndExtra = sizeof(LONG_PTR);
+        wcex.hInstance = HINST_THISCOMPONENT;
+        wcex.hbrBackground = NULL;
+        wcex.lpszMenuName = NULL;
+        wcex.hCursor = LoadCursor(NULL, IDI_APPLICATION);
+        wcex.lpszClassName = L"D2DDemoApp";
+
+        RegisterClassEx(&wcex);
+
+        m_hwnd = CreateWindow(
+            L"D2DDemoApp",
+            L"Direct2D demo application",
+            WS_OVERLAPPEDWINDOW,
+            CW_USEDEFAULT,
+            CW_USEDEFAULT,
+            0,
+            0,
+            NULL,
+            NULL,
+            HINST_THISCOMPONENT,
+            this);
+
+        if (m_hwnd)
         {
-            TranslateMessage(&msg);
-            DispatchMessage(&msg);
+            MONITORINFO mi{ sizeof(mi) };
+            GetMonitorInfo(MonitorFromWindow(m_hwnd, MONITOR_DEFAULTTOPRIMARY), &mi);
+            DWORD dwStyle = GetWindowLong(m_hwnd, GWL_STYLE);
+            SetWindowLong(m_hwnd, GWL_STYLE, dwStyle & ~WS_OVERLAPPEDWINDOW);
+
+            SetWindowPos(m_hwnd, HWND_TOP,
+                mi.rcMonitor.left, mi.rcMonitor.top,
+                mi.rcMonitor.right - mi.rcMonitor.left,
+                mi.rcMonitor.bottom - mi.rcMonitor.top,
+                SWP_NOOWNERZORDER | SWP_FRAMECHANGED);
+
+            ShowWindow(m_hwnd, SW_MAXIMIZE);
+            UpdateWindow(m_hwnd);
         }
     }
 
-    return (int) msg.wParam;
+    return hr;
 }
 
 
-
-//
-//  FONCTION : MyRegisterClass()
-//
-//  OBJECTIF : Inscrit la classe de fenêtre.
-//
-ATOM MyRegisterClass(HINSTANCE hInstance)
+HRESULT D2DWnd::CreateDeviceIndependentResources()
 {
-    WNDCLASSEXW wcex;
+    HRESULT hr = S_OK;
 
-    wcex.cbSize = sizeof(WNDCLASSEX);
+    // Create a Direct2D factory.
+    hr = D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, &m_pDirect2dFactory);
 
-    wcex.style          = CS_HREDRAW | CS_VREDRAW;
-    wcex.lpfnWndProc    = WndProc;
-    wcex.cbClsExtra     = 0;
-    wcex.cbWndExtra     = 0;
-    wcex.hInstance      = hInstance;
-    wcex.hIcon          = LoadIcon(hInstance, MAKEINTRESOURCE(IDI_SNAKE97));
-    wcex.hCursor        = LoadCursor(nullptr, IDC_ARROW);
-    wcex.hbrBackground  = (HBRUSH)(COLOR_WINDOW+1);
-    wcex.lpszMenuName   = MAKEINTRESOURCEW(IDC_SNAKE97);
-    wcex.lpszClassName  = szWindowClass;
-    wcex.hIconSm        = LoadIcon(wcex.hInstance, MAKEINTRESOURCE(IDI_SMALL));
-
-    return RegisterClassExW(&wcex);
+    return hr;
 }
 
-//
-//   FONCTION : InitInstance(HINSTANCE, int)
-//
-//   OBJECTIF : enregistre le handle d'instance et crée une fenêtre principale
-//
-//   COMMENTAIRES :
-//
-//        Dans cette fonction, nous enregistrons le handle de l'instance dans une variable globale, puis
-//        nous créons et affichons la fenêtre principale du programme.
-//
-BOOL InitInstance(HINSTANCE hInstance, int nCmdShow)
+HRESULT D2DWnd::CreateDeviceResources()
 {
-   hInst = hInstance; // Stocke le handle d'instance dans la variable globale
+    HRESULT hr = S_OK;
 
-   HWND hWnd = CreateWindowW(szWindowClass, szTitle, WS_OVERLAPPEDWINDOW,
-      CW_USEDEFAULT, 0, CW_USEDEFAULT, 0, nullptr, nullptr, hInstance, nullptr);
-
-   if (!hWnd)
-   {
-      return FALSE;
-   }
-
-   ShowWindow(hWnd, nCmdShow);
-   UpdateWindow(hWnd);
-
-   return TRUE;
-}
-
-//
-//  FONCTION : WndProc(HWND, UINT, WPARAM, LPARAM)
-//
-//  OBJECTIF : Traite les messages pour la fenêtre principale.
-//
-//  WM_COMMAND  - traite le menu de l'application
-//  WM_PAINT    - Dessine la fenêtre principale
-//  WM_DESTROY  - génère un message d'arrêt et retourne
-//
-//
-LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
-{
-    switch (message)
+    if (!m_pRenderTarget)
     {
-    case WM_COMMAND:
+        RECT rc;
+        GetClientRect(m_hwnd, &rc);
+
+        /*D2D1_SIZE_U size = D2D1::SizeU(
+            rc.right - rc.left,
+            rc.bottom - rc.top
+        );*/
+
+        D2D1_SIZE_U size = D2D1::SizeU(
+            1920,
+            1080
+        );
+
+
+        // Create a Direct2D render target.
+        hr = m_pDirect2dFactory->CreateHwndRenderTarget(
+            D2D1::RenderTargetProperties(),
+            D2D1::HwndRenderTargetProperties(m_hwnd, size),
+            &m_pRenderTarget
+        );
+
+        if (SUCCEEDED(hr))
         {
-            int wmId = LOWORD(wParam);
-            // Analyse les sélections de menu :
-            switch (wmId)
+            // Create a gray brush.
+            hr = m_pRenderTarget->CreateSolidColorBrush(
+                D2D1::ColorF(D2D1::ColorF::LightSlateGray),
+                &m_pLightSlateGrayBrush
+            );
+        }
+        if (SUCCEEDED(hr))
+        {
+            // Create a blue brush.
+            hr = m_pRenderTarget->CreateSolidColorBrush(
+                D2D1::ColorF(D2D1::ColorF::CornflowerBlue),
+                &m_pCornflowerBlueBrush
+            );
+        }
+    }
+
+    return hr;
+}
+
+void D2DWnd::DiscardDeviceResources()
+{
+    SafeRelease(&m_pRenderTarget);
+    SafeRelease(&m_pLightSlateGrayBrush);
+    SafeRelease(&m_pCornflowerBlueBrush);
+}
+
+LRESULT CALLBACK D2DWnd::WndProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
+{
+    LRESULT result = 0;
+
+    if (message == WM_CREATE)
+    {
+        LPCREATESTRUCT pcs = (LPCREATESTRUCT)lParam;
+        D2DWnd* pDemoApp = (D2DWnd*)pcs->lpCreateParams;
+
+        SetWindowLongPtrW(
+            hwnd,
+            GWLP_USERDATA,
+            reinterpret_cast<LONG_PTR>(pDemoApp)
+        );
+
+        result = 1;
+    }
+    else
+    {
+        D2DWnd* pD2DWnd = reinterpret_cast<D2DWnd*>(static_cast<LONG_PTR>(
+            GetWindowLongPtrW(
+                hwnd,
+                GWLP_USERDATA
+            )));
+
+        bool wasHandled = false;
+
+        if (pD2DWnd)
+        {
+            switch (message)
             {
-            case IDM_ABOUT:
-                DialogBox(hInst, MAKEINTRESOURCE(IDD_ABOUTBOX), hWnd, About);
-                break;
-            case IDM_EXIT:
-                DestroyWindow(hWnd);
-                break;
-            default:
-                return DefWindowProc(hWnd, message, wParam, lParam);
+            case WM_SIZE:
+            {
+                UINT width = LOWORD(lParam);
+                UINT height = HIWORD(lParam);
+                pD2DWnd->OnResize(width, height);
+            }
+            result = 0;
+            wasHandled = true;
+            break;
+
+            case WM_DISPLAYCHANGE:
+            {
+                InvalidateRect(hwnd, NULL, FALSE);
+            }
+            result = 0;
+            wasHandled = true;
+            break;
+
+            case WM_PAINT:
+            {
+                pD2DWnd->OnRender();
+                ValidateRect(hwnd, NULL);
+            }
+            result = 0;
+            wasHandled = true;
+            break;
+
+            case WM_DESTROY:
+            {
+                PostQuitMessage(0);
+            }
+            result = 1;
+            wasHandled = true;
+            break;
             }
         }
-        break;
-    case WM_PAINT:
+
+        if (!wasHandled)
         {
-            PAINTSTRUCT ps;
-            HDC hdc = BeginPaint(hWnd, &ps);
-            // TODO: Ajoutez ici le code de dessin qui utilise hdc...
-            EndPaint(hWnd, &ps);
+            result = DefWindowProc(hwnd, message, wParam, lParam);
         }
-        break;
-    case WM_DESTROY:
-        PostQuitMessage(0);
-        break;
-    default:
-        return DefWindowProc(hWnd, message, wParam, lParam);
     }
-    return 0;
+
+    return result;
 }
 
-// Gestionnaire de messages pour la boîte de dialogue À propos de.
-INT_PTR CALLBACK About(HWND hDlg, UINT message, WPARAM wParam, LPARAM lParam)
+void D2DWnd::OnResize(UINT width, UINT height)
 {
-    UNREFERENCED_PARAMETER(lParam);
-    switch (message)
+    if (m_pRenderTarget)
     {
-    case WM_INITDIALOG:
-        return (INT_PTR)TRUE;
-
-    case WM_COMMAND:
-        if (LOWORD(wParam) == IDOK || LOWORD(wParam) == IDCANCEL)
-        {
-            EndDialog(hDlg, LOWORD(wParam));
-            return (INT_PTR)TRUE;
-        }
-        break;
+        // Note: This method can fail, but it's okay to ignore the
+        // error here, because the error will be returned again
+        // the next time EndDraw is called.
+        m_pRenderTarget->Resize(D2D1::SizeU(width, height));
     }
-    return (INT_PTR)FALSE;
+}
+
+HRESULT D2DWnd::OnRender()
+{
+    HRESULT hr = S_OK;
+
+    hr = CreateDeviceResources();
+
+    if (SUCCEEDED(hr))
+    {
+        m_pRenderTarget->BeginDraw();
+        m_pRenderTarget->SetTransform(D2D1::Matrix3x2F::Identity());
+        m_pRenderTarget->Clear(D2D1::ColorF(D2D1::ColorF::White));
+
+        D2D1_SIZE_F rtSize = m_pRenderTarget->GetSize();
+
+        // Draw a grid background.
+        int width = static_cast<int>(rtSize.width);
+        int height = static_cast<int>(rtSize.height);
+
+        for (int x = 0; x < width; x += 10)
+        {
+            m_pRenderTarget->DrawLine(
+                D2D1::Point2F(static_cast<FLOAT>(x), 0.0f),
+                D2D1::Point2F(static_cast<FLOAT>(x), rtSize.height),
+                m_pLightSlateGrayBrush,
+                1.0f
+            );
+        }
+
+        for (int y = 0; y < height; y += 10)
+        {
+            m_pRenderTarget->DrawLine(
+                D2D1::Point2F(0.0f, static_cast<FLOAT>(y)),
+                D2D1::Point2F(rtSize.width, static_cast<FLOAT>(y)),
+                m_pLightSlateGrayBrush,
+                1.0f
+            );
+        }
+
+        // Draw two rectangles.
+        D2D1_RECT_F rectangle1 = D2D1::RectF(
+            rtSize.width / 2 - 50.0f,
+            rtSize.height / 2 - 50.0f,
+            rtSize.width / 2 + 50.0f,
+            rtSize.height / 2 + 50.0f
+        );
+
+        D2D1_RECT_F rectangle2 = D2D1::RectF(
+            rtSize.width / 2 - 100.0f,
+            rtSize.height / 2 - 100.0f,
+            rtSize.width / 2 + 100.0f,
+            rtSize.height / 2 + 100.0f
+        );
+
+        // Draw a filled rectangle.
+        m_pRenderTarget->FillRectangle(&rectangle1, m_pLightSlateGrayBrush);
+
+        // Draw the outline of a rectangle.
+        m_pRenderTarget->DrawRectangle(&rectangle2, m_pCornflowerBlueBrush);
+
+        hr = m_pRenderTarget->EndDraw();
+
+    }
+
+    if (hr == D2DERR_RECREATE_TARGET)
+    {
+        hr = S_OK;
+        DiscardDeviceResources();
+    }
+
+    return hr;
+}
+
+int WINAPI WinMain(
+    _In_ HINSTANCE hInstance,
+    _In_opt_ HINSTANCE hPrevInstance,
+    _In_ LPSTR lpCmdLine,
+    _In_ int nCmdShow)
+{
+    // Use HeapSetInformation to specify that the process should
+    // terminate if the heap manager detects an error in any heap used
+    // by the process.
+    // The return value is ignored, because we want to continue running in the
+    // unlikely event that HeapSetInformation fails.
+    HeapSetInformation(NULL, HeapEnableTerminationOnCorruption, NULL, 0);
+
+    if (SUCCEEDED(CoInitialize(NULL)))
+    {
+        {
+            D2DWnd app;
+
+            if (SUCCEEDED(app.Initialize()))
+            {
+                app.RunMessageLoop();
+            }
+        }
+        CoUninitialize();
+    }
+
+    return 0;
 }
